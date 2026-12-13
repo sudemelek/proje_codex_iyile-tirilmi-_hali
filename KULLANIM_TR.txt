@@ -1,0 +1,28 @@
+GFREEPARK PROJESİ — GÜNCELLENMİŞ KOD
+
+DOSYALAR
+- EBT305_Projektarbeit_GFREEPARK.Rmd: Üç araştırma sorusunun ayrıntılı raporu. Raporun dili, asıl proje dosyasıyla uyumlu olarak Almancadır.
+- analysis_core.R: Veriyi okur, seçim kuralını uygular, analizleri ve grafik fonksiyonlarını tanımlar. Rapor ile bağımsız betik aynı sonuçları bu ortak dosyadan üretir.
+- istatistik.R: RStudio'da çalıştırılabilen bağımsız analiz betiği. Sonuçları konsola yazar ve proje klasöründe on sayfalık GFREEPARK_zusatzgrafiken.pdf dosyasını oluşturur. Betik ek R paketi gerektirmez.
+
+ÇALIŞTIRMA
+1. GFREEPARK_Datenpaket.Rproj dosyasını RStudio ile açın.
+2. Rapor için EBT305_Projektarbeit_GFREEPARK.Rmd dosyasını açıp Knit düğmesine basın. PDF üretimi için rmarkdown, knitr ve XeLaTeX gerekir.
+3. Sonuçları konsolda görmek ve grafik PDF'si üretmek için istatistik.R dosyasını çalıştırın.
+
+GRAFİKLER
+1. Beslenme gruplarına göre PDQ-39 dağılımı ve bireysel gözlemler.
+2. PDQ-39 grup ortalamaları ve %95 güven aralıkları.
+3. Gruplar içindeki PDQ-39 değerleri için Q-Q diyagramları.
+4. Aynı kişilerin t1-t6 BMI çizgileri ve grup ortalamaları.
+5. Kişi bazında BMI değişim histogramı ve farklar için Q-Q diyagramı.
+6. Levodopa dozu-PDQ-39 dağılımı, doğrusal regresyon güven bandı ve LOESS eğrisi.
+7. Regresyon artıkları, artıkların Q-Q diyagramı ve Cook uzaklığı grafiği.
+
+ANALİZDEKİ DÜZELTMELER
+- Çift ziyaret içeren satırlarda veri birleştirme öncesi fuer_laengsschnitt_geeignet seçimi uygulanır ve anahtarların tekilliği kontrol edilir.
+- İki beslenme grubu için Welch t-testi kullanılır; ek ANOVA aynı karşılaştırmayı tekrarlar. İki eşleştirilmiş BMI zamanı için eşleştirilmiş t-testi uygundur.
+- Üç ana testin p-değerleri Holm yöntemiyle düzeltilir. Mann-Whitney ve Wilcoxon testleri duyarlılık analizleridir.
+- Q-Q grafikleri dağılım varsayımlarını, Cook grafiği etkili gözlemleri incelemeye yardım eder; hiçbir gözlem yalnızca bir tanı ölçütüne göre otomatik silinmez.
+- Her analiz için örneklem sayısı, etki büyüklüğü ve güven aralığı raporlanır. Eksik değerler sıfıra çevrilmez.
+- PDQ-39 ham toplamı ile normalize edilmiş indeksin farklı ölçüler olduğu; doz değişkeninin kaynaktaki formülünün doğrulanması gerektiği açıklanır.

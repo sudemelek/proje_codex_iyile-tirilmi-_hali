@@ -1,0 +1,30 @@
+GFREEPARK – Datenpaket für die Projektarbeit
+
+DATEIEN
+Laengsschnittdaten.csv: 285 Messungen, 129 Variablen, 57 Personen.
+Zusatzdaten.csv: 286 Zeilen, 8 Variablen, 58 Personenkennungen. Die Längsschnittdaten enthalten 57 dieser Personen.
+GFREEPARK_Datenpaket.xlsx: beide Datensätze, die Lesehilfe und das Variablenverzeichnis.
+Codebuch.csv: Erklärungen zu 134 Variablen mit Einheiten, Kodierungen und Hinweisen zur statistischen Auswertung.
+
+DATENSTRUKTUR
+Eine Zeile entspricht einer Messung. Mehrere Messungen können zu derselben Person gehören. Die Variable teilnehmerkennung verbindet diese Messungen. Zusammen mit messzeitpunkt dient sie zur Verknüpfung beider Datensätze.
+fuer_laengsschnitt_geeignet = 1 kennzeichnet 284 Messungen von 57 Personen. Prüfen Sie vor der Auswertung die Hinweise zu Auswahlmerkmalen und doppelten Besuchen im Codebuch.
+
+DATEIEN ÖFFNEN
+Für Excel verwenden Sie die XLSX-Datei. Die CSV-Dateien sind UTF-8-kodiert, mit Komma als Spaltentrenner und Punkt als Dezimalzeichen. Leere Felder und NA stehen für fehlende Angaben und sind keine Nullen.
+
+VARIABLEN VERSTEHEN
+Das Codebuch erläutert die Variablen, ihre Einheiten und Kodierungen. Ungeklärte Einheiten oder Kategorien sind gekennzeichnet und müssen bei der Interpretation berücksichtigt werden.
+Metrisch bedeutet, dass Zahlenabstände eine inhaltliche Bedeutung haben. Ordinal bedeutet, dass Stufen geordnet sind, ihre Abstände aber nicht gleich sein müssen. Kategoriale Werte kennzeichnen Gruppen oder Merkmalsausprägungen. Ein Zahlenkode allein legt das Skalenniveau nicht fest.
+NMR-Werte sind normalisierte Signalintensitäten, keine absoluten Konzentrationen. Bei Vergleichen über mehrere Untersuchungsbesuche ist die Abhängigkeit der Messungen innerhalb derselben Person zu berücksichtigen.
+
+QUELLEN ZU DEN FRAGEBÖGEN
+Die Angaben zu den PDQ-39-Bereichen beziehen sich auf die Standardreihenfolge des Instruments. Oxford University Innovation: https://innovation.ox.ac.uk/licence-details/parkinsons-disease-questionnaire-pdq-39-and-pdq-8
+Die Standardbedeutungen der PSQI-Komponenten sind als Orientierung angegeben; die konkrete Zuordnung im Datenexport bleibt zu bestätigen. University of Pittsburgh: https://www.sleep.pitt.edu/psqi ; Originalpublikation: https://www.psychiatry.pitt.edu/sites/default/files/inline-files/PSQI%20Article.pdf
+
+AKTUALISIERTE AUSWERTUNG
+EBT305_Projektarbeit_GFREEPARK.Rmd: ausführlicher Bericht zu den drei Fragestellungen mit vollständigen Fallzahlen, Effektgrößen, Konfidenzintervallen, Annahmen-/Einflussdiagnostik und zehn Grafiken. Die drei Haupttests werden zusätzlich nach Holm korrigiert. In RStudio das Projekt GFREEPARK_Datenpaket.Rproj öffnen und die Rmd-Datei rendern. Für das PDF werden rmarkdown, knitr und eine XeLaTeX-Installation benötigt.
+
+istatistik.R: eigenständige Konsolenauswertung. Sie gibt Kennwerte, Sensitivitätsanalysen, Holm-korrigierte p-Werte und Ergebnisse aus; zehn Grafiken werden in GFREEPARK_zusatzgrafiken.pdf gespeichert. Das Skript verwendet ausschließlich Basis-R-Funktionen und analysis_core.R.
+
+analysis_core.R: gemeinsame Datenaufbereitung, statistische Auswertungen und Grafikfunktionen für Bericht und Skript. Die Auswahlvariable fuer_laengsschnitt_geeignet wird vor der Verknüpfung angewendet, damit doppelte Besuche die Fallzahlen nicht aufblasen.
