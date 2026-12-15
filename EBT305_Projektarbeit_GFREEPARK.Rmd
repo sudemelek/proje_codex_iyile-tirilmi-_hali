@@ -1,21 +1,28 @@
 ---
-title: "Statistische Analyse des GFREEPARK-Datensatzes"
-subtitle: "EBT305 Statistik -- Projektarbeit"
-author: "Talha Akkuş (Matrikelnummer: 220103035)"
-date: "`r format(Sys.Date(), '%d.%m.%Y')`"
 output:
   pdf_document:
-    toc: true
-    toc_depth: 2
+    toc: false
     number_sections: true
-    keep_tex: true
+    keep_tex: false
     latex_engine: xelatex
-fontsize: 11pt
-geometry: margin=2.5cm
+    highlight: tango
+fontsize: 10.5pt
+geometry: margin=2.2cm
+colorlinks: true
+linkcolor: black
+urlcolor: blue
 header-includes:
-  - \usepackage[ngerman]{babel}
+  - \usepackage[ngerman,shorthands=off]{babel}
   - \usepackage{booktabs}
   - \usepackage{float}
+  - \usepackage{placeins}
+  - \usepackage{xurl}
+  - \floatplacement{table}{!htbp}
+  - \floatplacement{figure}{!htbp}
+  - \setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+  - \setlength{\intextsep}{8pt plus 2pt minus 2pt}
+  - \setlength{\abovecaptionskip}{4pt}
+  - \setlength{\belowcaptionskip}{4pt}
 ---
 
 ```{r setup, include=FALSE}
@@ -24,169 +31,334 @@ knitr::opts_chunk$set(
   warning = FALSE,
   message = FALSE,
   fig.align = "center",
-  fig.width = 7,
-  fig.height = 4.6,
-  fig.pos = "H"
+  fig.width = 6.3,
+  fig.height = 3.25,
+  fig.pos = "!htbp"
 )
 
-# Quelldateien und Daten unabhaengig vom Knit-Arbeitsverzeichnis finden.
-input_file <- knitr::current_input()
-if (is.null(input_file) || !nzchar(input_file)) {
-  stop("Die Rmd-Datei konnte nicht ermittelt werden.")
+# Quelldateien und Daten unabhaengig vom Knit-Arbeitsverzeichnis sicher laden.
+input_file <- knitr::current_input(dir = TRUE)
+if (!is.null(input_file) && nzchar(input_file) && file.exists(input_file)) {
+  project_dir <- dirname(normalizePath(input_file, winslash = "/", mustWork = TRUE))
+} else {
+  project_dir <- getwd()
 }
-project_dir <- dirname(normalizePath(input_file, winslash = "/", mustWork = TRUE))
 knitr::opts_knit$set(root.dir = project_dir)
 old_wd <- getwd()
+on.exit(setwd(old_wd), add = TRUE)
 setwd(project_dir)
 source("analysis_core.R", local = knitr::knit_global(), encoding = "UTF-8")
-setwd(old_wd)
 ```
+
+\begin{titlepage}
+\centering
+\vspace*{1.8cm}
+{\large Türkisch-Deutsche Universität (TDU) \\
+Fakultät für Naturwissenschaften -- Energiewissenschaft und -technologien \par}
+\vspace{0.8cm}
+{\large Modul EBT305 Statistik -- Projektarbeit \par}
+\vspace{1.0cm}
+\rule{\linewidth}{0.8pt}\\[0.5cm]
+{\LARGE\bfseries Statistische Analyse des GFREEPARK-Datensatzes \par}
+\vspace{0.35cm}
+{\large Lebensqualität, Body-Mass-Index (BMI) und Levodopa-Äquivalenzdosis \\
+bei Patientinnen und Patienten mit Parkinson-Erkrankung \par}
+\vspace{0.35cm}
+\rule{\linewidth}{0.8pt}
+\vspace{1.2cm}
+
+{\normalsize\bfseries Projektgruppe \par}
+\vspace{0.45cm}
+{\normalsize
+Sude Melek Korkmaz \\[0.12cm]
+Emre Furkan Kaplan \\[0.12cm]
+Ceren Kambur \\[0.12cm]
+Alper Türk \\[0.12cm]
+Melike İlayda Türkmen \\[0.12cm]
+İdil Kurt \\[0.12cm]
+Mahir Günaydın \\[0.12cm]
+Talha Akkuş \\[0.12cm]
+Mertcan Aydın \\[0.12cm]
+Şahsenem Eyiz \\[0.12cm]
+Ufuk Tabakçı \par}
+
+\vfill
+\end{titlepage}
+
+\pagenumbering{roman}
+\setcounter{tocdepth}{2}
+\tableofcontents
+\newpage
+\pagenumbering{arabic}
 
 # Einleitung und Datenstruktur
 
-Diese Projektarbeit untersucht drei Fragen zu Lebensqualität, Körpergewicht und Medikation bei Parkinson-Patientinnen und -Patienten. Die zwei Datendateien werden über **Teilnehmerkennung und Messzeitpunkt** verknüpft. Eine Person kann mehrere Messungen beitragen; diese Messungen sind nicht unabhängig voneinander.
+Diese Projektarbeit untersucht drei klar abgegrenzte Fragestellungen zu Lebensqualität, Körpergewicht und Medikation bei Parkinson-Patientinnen und -Patienten anhand des **GFREEPARK**-Datenpakets (`Laengsschnittdaten.csv`, `Zusatzdaten.csv`, `Codebuch.csv`, `LIESMICH.txt` und `GFREEPARK_Datenpaket.xlsx`). Die beiden CSV-Dateien werden über den zusammengesetzten Schlüssel **Teilnehmerkennung und Messzeitpunkt** (*Left Join*) verknüpft. Eine Person trägt mehrere Messungen über die geordneten Besuche (`besuchsnummer` `1`, `2`, `4`, `5` und `6`; Besuch `3` existiert nicht) bei; wiederholte Messungen derselben Person sind stochastisch nicht unabhängig voneinander.
 
-Die Längsschnittdatei enthält `r nrow(laengs)` Zeilen. Vor dem Verknüpfen wird die im Codebuch dokumentierte Auswahl `fuer_laengsschnitt_geeignet == 1` angewendet. Damit umfasst die Analyse `r n_messungen` Messungen von `r n_personen` Personen. In der Rohdatei sind `r n_doppelte_rohzeilen` Zeilen Teil eines doppelten Personen-Besuchs-Schlüssels. Das Codebuch kennzeichnet die zu behaltende Kopie über die Auswahlvariable; deshalb wird nicht allein anhand des Kennzeichens `doppelter_besuch` gefiltert. Die Verknüpfung hat `r n_nicht_verknuepfte_zeilen` ausgewählte Messungen ohne passenden Zusatzdatensatz ergeben.
+Die Längsschnittdatei enthält `r nrow(laengs)` Rohzeilen. Vor dem Verknüpfen wird die im Codebuch dokumentierte Auswahlregel `fuer_laengsschnitt_geeignet == 1` angewendet. Damit umfasst die Analyse **`r n_messungen` gültige Messungen von `r n_personen` eindeutigen Personen** (bei `r paste(id_ohne_v5, collapse = ", ")` fehlt `Folgeuntersuchung_5`, während $t_1$ und $t_6$ vollständig vorliegen). In der Rohdatei sind `r n_doppelte_rohzeilen` Zeilen Teil eines doppelten Personen-Besuchs-Schlüssels (`TDU_036`, `Folgeuntersuchung_4`). Da die Kennzeichnung `doppelter_besuch == 1` allein keine eindeutige Auswahl der gültigen Kopie ermöglicht, erfolgt die Bereinigung ausschließlich anhand der vorgegebenen Auswahlvariable `fuer_laengsschnitt_geeignet == 1`. Die ausschließlich in `Zusatzdaten.csv` enthaltene Kennung `r paste(extra_id_zusatz, collapse = ", ")` (2 Zeilen) bleibt durch den *Left Join* konsistent außerhalb der Längsschnittstichprobe; die in beiden Tabellen identisch enthaltene Spalte `mds_updrs_teil_3` wurde vor dem Verknüpfen bereinigt, um doppelte Spalten zu vermeiden. Die Verknüpfung ergab `r n_nicht_verknuepfte_zeilen` ausgewählte Messungen ohne passenden Zusatzdatensatz.
 
-Für die Ausgangsuntersuchung (`Ausgangsuntersuchung_1`, t1) liegen `r n_t1` Messungen vor, für die Folgeuntersuchung (`Folgeuntersuchung_6`, t6) `r n_t6`. Fehlende Werte werden als fehlende Angaben behandelt und nicht durch Null ersetzt. Für jede Fragestellung wird die jeweilige vollständige Fallzahl ausgewiesen.
+Für die Ausgangsuntersuchung (`Ausgangsuntersuchung_1`, $t_1$) liegen `r n_t1` Messungen vor, für die Abschlussuntersuchung (`Folgeuntersuchung_6`, $t_6$) `r n_t6`. Fehlende Werte werden explizit (`na.strings = c("", "NA")`) als fehlende Angaben eingelesen und strikt nicht durch Null ersetzt. Für jede Fragestellung wird die jeweilige vollständige Fallzahl ausgewiesen.
 
-Die drei vorab festgelegten Fragestellungen lauten:
+Die drei untersuchten Fragestellungen lauten:
 
-1. Unterscheidet sich die PDQ-39-Rohsumme zur Ausgangsuntersuchung zwischen Kontrollgruppe und glutenfreier Ernährungsgruppe?
-2. Verändert sich der BMI zwischen t1 und t6 bei denselben Personen?
-3. Hängen Levodopa-Äquivalenzdosis und PDQ-39-Rohsumme zur Ausgangsuntersuchung zusammen?
+1. Unterscheidet sich die PDQ-39-Rohsumme zur Ausgangsuntersuchung ($t_1$) zwischen Kontrollgruppe und glutenfreier Ernährungsgruppe?
+2. Verändert sich der BMI zwischen $t_1$ und $t_6$ bei denselben Personen?
+3. Hängen Levodopa-Äquivalenzdosis und PDQ-39-Rohsumme zur Ausgangsuntersuchung ($t_1$) zusammen?
 
-Die Nullhypothesen lauten entsprechend: gleiche mittlere PDQ-39-Rohsumme in beiden Gruppen; mittlere BMI-Differenz t6 minus t1 gleich null; sowie kein linearer Zusammenhang zwischen Dosis und PDQ-39.
+Alle Tests werden zweiseitig auf dem Signifikanzniveau $\alpha = 0{,}05$ ausgewertet. Neben $p$-Werten werden Effektgrößen, Konfidenzintervalle und zehn Ergebnis- sowie Diagnosegrafiken berichtet. Statistische Signifikanz allein beschreibt weder die Größe noch die klinische Bedeutung eines Unterschieds. Die drei Haupttests sind der Welch-$t$-Test (Frage 1), der gepaarte $t$-Test (Frage 2) und die Pearson-Korrelation (Frage 3). Ihre $p$-Werte werden zusätzlich nach **Holm** korrigiert, um die gemeinsame Auswertung der drei Hauptfragen zu berücksichtigen. Ergänzende Tests (Wilcoxon/Mann-Whitney, Spearman, Shapiro-Wilk) dienen ausschließlich als Sensitivitäts- oder Diagnoseanalysen.
 
-Alle Tests werden zweiseitig mit einem Signifikanzniveau von $\alpha = 0{,}05$ ausgewertet. Neben p-Werten werden Effektgrößen, Konfidenzintervalle und Grafiken berichtet. Statistische Signifikanz allein beschreibt weder die Größe noch die klinische Bedeutung eines Unterschieds.
+**Warum keine zusätzliche ANOVA?** Die Ernährungsgruppe hat genau zwei Stufen. Der Welch-$t$-Test ist für diesen Vergleich passend; eine Welch-ANOVA mit zwei Gruppen liefert denselben Test ($F = t^2$) und wäre redundant. Beim BMI werden genau zwei Zeitpunkte derselben Personen verglichen, daher ist der gepaarte $t$-Test das passende Verfahren. Für mehr als zwei Messzeitpunkte mit ungleichen Besuchszahlen wäre statt einer klassischen Messwiederholungs-ANOVA ein gemischtes Modell geeigneter.
 
-Die drei Haupttests sind die Welch-Prüfung für Frage 1, der gepaarte t-Test für Frage 2 und die Pearson-Korrelation für Frage 3. Ihre p-Werte werden zusätzlich mit der Holm-Methode korrigiert, um die gemeinsame Auswertung der drei vorab festgelegten Fragen zu berücksichtigen. Ergänzende Tests dienen nur als Sensitivitäts- oder Diagnoseanalysen.
+\FloatBarrier
 
-**Warum keine zusätzliche ANOVA?** Die Ernährungsgruppe hat genau zwei Stufen. Der Welch-t-Test ist für diesen Vergleich passend; eine Welch-ANOVA mit zwei Gruppen liefert denselben Test (mit $F=t^2$) und wäre redundant. Beim BMI werden genau zwei Zeitpunkte derselben Personen verglichen, daher ist der gepaarte t-Test passend. Eine klassische Messwiederholungs-ANOVA wäre für drei oder mehr Zeitpunkte denkbar; bei den hier vorhandenen unterschiedlich häufigen Besuchen wäre für eine zusätzliche Gesamtverlaufsfrage ein gemischtes Modell in der Regel geeigneter.
+# Fragestellung 1: PDQ-39 nach Ernährungsgruppe ($t_1$)
 
-# Fragestellung 1: PDQ-39 nach Ernährungsgruppe (t1)
-
-Die PDQ-39-Rohsumme reicht laut Codebuch von 0 bis 156 Punkten; höhere Werte weisen auf stärkere Beeinträchtigungen hin. Analysiert werden nur Personen mit gültiger Gruppenangabe und gültiger Rohsumme. Da jede Person hier genau einen Ausgangswert beiträgt, werden zwei unabhängige Gruppen verglichen. Der Welch-t-Test erlaubt unterschiedliche Varianzen in den Gruppen.
+Die PDQ-39-Rohsumme reicht laut Codebuch von 0 bis 156 Punkten; höhere Werte weisen auf stärkere Beeinträchtigungen hin. Analysiert werden alle Personen mit gültiger Gruppenangabe und gültiger Rohsumme ($n = `r nrow(q1_data)`$). Da jede Person genau einen Ausgangswert beiträgt, werden zwei unabhängige Gruppen verglichen. Der Welch-$t$-Test prüft $H_0: \mu_{\text{Kontrolle}} = \mu_{\text{Glutenfrei}}$ gegen $H_1: \mu_{\text{Kontrolle}} \neq \mu_{\text{Glutenfrei}}$ ohne Varianzgleichheit vorauszusetzen.
 
 ```{r tab-q1}
 knitr::kable(
-  q1_summary,
-  col.names = c("Ernährungsgruppe", "n", "Mittelwert", "SD", "Median",
-                "Minimum", "Maximum", "95%-KI unten", "95%-KI oben"),
-  digits = 2,
-  format.args = list(decimal.mark = ","),
-  caption = "Deskriptive Kennwerte der PDQ-39-Rohsumme je Gruppe (vollständige Fälle)",
+  q1_summary_tab,
+  format = "latex",
+  col.names = c("Ernährungsgruppe", "n", "MW (SD)", "Median [IQR]", "Min -- Max", "95%-KI MW"),
+  caption = "Deskriptive Kennwerte der PDQ-39-Rohsumme je Ernährungsgruppe zur Ausgangsuntersuchung (t1, vollständige Fälle).",
   booktabs = TRUE
 )
 ```
 
-```{r fig-q1-distribution, fig.cap="Einzelwerte und Verteilung der PDQ-39-Rohsumme in beiden Ernährungsgruppen. Die Boxen zeigen Median und Interquartilsabstand."}
+```{r fig-q1-distribution, fig.cap="Einzelwerte und Verteilung der PDQ-39-Rohsumme in beiden Ernährungsgruppen zu t1. Die Boxen zeigen Median und Interquartilsabstand."}
 plot_q1_verteilung()
 ```
 
-```{r fig-q1-means, fig.cap="Gruppenmittelwerte mit jeweils eigenem 95%-Konfidenzintervall. Die gestrichelte Linie markiert den Gesamtmittelwert; die Intervalle sind keine direkte Konfidenzgrenze der Gruppendifferenz."}
+```{r fig-q1-means, fig.cap="Gruppenmittelwerte mit jeweils eigenem 95%-Konfidenzintervall zu t1. Die gepunktete Linie markiert den Gesamtmittelwert; die Intervalle ersetzen nicht das Konfidenzintervall der Gruppendifferenz."}
 plot_q1_mittelwerte()
 ```
 
-```{r fig-q1-qq, fig.cap="Q-Q-Diagramme der PDQ-39-Rohsummen innerhalb der beiden Gruppen. Sie dienen der visuellen Beurteilung der t-Test-Annahme."}
+```{r fig-q1-qq, fig.height=3.0, fig.cap="Q-Q-Diagramme der PDQ-39-Rohsummen innerhalb beider Gruppen zur visuellen Beurteilung der t-Test-Annahme."}
 plot_q1_qq()
 ```
 
-Der Welch-t-Test ergibt $t(`r format_zahl(q1_test$parameter, 1)`) = `r format_zahl(q1_test$statistic, 3)`$ mit $p `r format_p(q1_test$p.value)`$. Die geschätzte Mittelwertdifferenz **Kontrollgruppe minus glutenfreie Gruppe** beträgt `r format_zahl(unname(q1_test$estimate[1] - q1_test$estimate[2]), 2)` Punkte (95%-Konfidenzintervall: [`r format_zahl(q1_test$conf.int[1], 2)`; `r format_zahl(q1_test$conf.int[2], 2)`]). Hedges' $g$ als standardisierte Effektgröße beträgt `r format_zahl(q1_hedges_g, 2)`. Damit ist der Gruppenunterschied `r if (q1_test$p.value < 0.05) "statistisch signifikant" else "mit diesen Daten nicht statistisch signifikant"`.
+\FloatBarrier
 
-Als Sensitivitätsanalyse ergibt der Wilcoxon-Rangsummentest $p `r format_p(q1_wilcox$p.value)`$. Er prüft einen Verteilungsunterschied und ersetzt den Welch-t-Test nicht automatisch, da die beiden Verfahren unterschiedliche Zusammenfassungen verwenden.
+Der Welch-$t$-Test ergibt $t(`r format_zahl_m(q1_test$parameter, 1)`) = `r format_zahl_m(q1_test$statistic, 3)`$ mit $p `r format_p_m(q1_test$p.value)`$. Die geschätzte Mittelwertdifferenz **Kontrollgruppe minus glutenfreie Gruppe** beträgt `r format_zahl(unname(q1_test$estimate[1] - q1_test$estimate[2]), 2)` Punkte (95\%-Konfidenzintervall: $[`r format_zahl_m(q1_test$conf.int[1], 2)`; `r format_zahl_m(q1_test$conf.int[2], 2)`]$). Hedges' $g$ als standardisierte Effektgröße beträgt $`r format_zahl_m(q1_hedges_g, 2)`$. Damit ist der Gruppenunterschied `r if (q1_test$p.value < 0.05) "statistisch signifikant" else "mit diesen Daten nicht statistisch signifikant"`.
 
-**Antwort auf Frage 1:** Der geschätzte Unterschied beträgt `r format_zahl(unname(q1_test$estimate[1] - q1_test$estimate[2]), 2)` PDQ-39-Punkte (Kontrolle minus glutenfrei). Nach Holm-Korrektur ist er `r if (q1_p_holm < 0.05) "statistisch signifikant" else "nicht statistisch signifikant"` ($p_{Holm} `r format_p(q1_p_holm)`$).
+**Sensitivitäts- und Annahmediagnostik:** Die Q-Q-Diagramme (Abbildung 3) sowie die ergänzenden Shapiro-Wilk-Tests (Kontrollgruppe: $p `r format_p_m(q1_shapiro_ctrl$p.value)`$; Glutenfreie Ernährung: $p `r format_p_m(q1_shapiro_gf$p.value)`$) zeigen keine starke Abweichung von der Normalverteilungsannahme. Der nichtparametrische Wilcoxon-Rangsummentest bestätigt das Hauptresultat ($p `r format_p_m(q1_wilcox$p.value)`$).
 
-# Fragestellung 2: BMI-Veränderung zwischen t1 und t6
+**Antwort auf Frage 1:** Der geschätzte Unterschied beträgt `r format_zahl(unname(q1_test$estimate[1] - q1_test$estimate[2]), 2)` PDQ-39-Punkte (Kontrolle minus glutenfrei). Nach Holm-Korrektur konnte `r if (q1_p_holm < 0.05) "ein statistisch signifikanter Unterschied nachgewiesen werden" else "kein statistisch signifikanter Unterschied nachgewiesen werden"` ($p_{\text{Holm}} `r format_p_m(q1_p_holm)`$).
 
-Für diese Frage werden Messungen derselben Personen gepaart. In die Hauptanalyse gehen nur Personen mit BMI-Angaben zu beiden Zeitpunkten ein (`n = `r nrow(q2_paare)`` von `r nrow(q2_alle_paare)` verknüpften Personen). Die Änderungsrichtung ist als **t6 minus t1** definiert: ein positiver Wert bedeutet einen Anstieg des BMI.
+\FloatBarrier
+
+# Fragestellung 2: BMI-Veränderung zwischen $t_1$ und $t_6$
+
+Für diese Frage werden Messungen derselben Personen gepaart. In die Hauptanalyse gehen alle Personen mit BMI-Angaben zu beiden Zeitpunkten ein ($n = `r nrow(q2_paare)`$ von `r nrow(q2_alle_paare)` verknüpften Personen). Die Änderungsrichtung ist als $\Delta = \text{BMI}_{t_6} - \text{BMI}_{t_1}$ definiert (ein positiver Wert bedeutet einen Anstieg des BMI). Der gepaarte $t$-Test prüft $H_0: \mu_{\Delta} = 0$ gegen $H_1: \mu_{\Delta} \neq 0$.
 
 ```{r tab-q2}
 knitr::kable(
-  q2_summary,
-  col.names = c("Messzeitpunkt", "n vollständige Paare", "Mittelwert (kg/m²)",
-                "SD (kg/m²)", "Median (kg/m²)"),
-  digits = 2,
-  format.args = list(decimal.mark = ","),
-  caption = "BMI-Kennwerte für die Personen mit Messungen an beiden Zeitpunkten",
+  q2_summary_tab,
+  format = "latex",
+  col.names = c("Messzeitpunkt / Differenz", "n", "MW (SD)", "Median [IQR]", "Min -- Max"),
+  caption = "BMI-Kennwerte (kg/m²) zu t1, zu t6 sowie individuelle Differenzen (t6 minus t1) für die vollständigen Paare.",
   booktabs = TRUE
 )
 ```
 
-```{r fig-q2-trajectories, fig.cap="BMI-Werte derselben Personen zu t1 und t6. Dünne Linien verbinden die individuellen Messungen; die dicke Linie verbindet die beiden Gruppenmittelwerte."}
+```{r fig-q2-trajectories, fig.cap="BMI-Werte derselben Personen zu t1 und t6. Dünne Linien verbinden die individuellen Messungen; die dicke rote Linie verbindet die beiden Gruppenmittelwerte."}
 plot_q2_verlaeufe()
 ```
 
-```{r fig-q2-change, fig.cap="Verteilung der individuellen BMI-Änderungen (t6 minus t1). Die gestrichelte Linie markiert keine Veränderung, die durchgezogene Linie die mittlere Änderung."}
+```{r fig-q2-change, fig.cap="Verteilung der individuellen BMI-Änderungen (t6 minus t1). Die gestrichelte Linie markiert keine Veränderung, die rote Linie die mittlere Änderung."}
 plot_q2_aenderung()
 ```
 
-```{r fig-q2-qq, fig.cap="Q-Q-Diagramm der BMI-Differenzen t6 minus t1, auf denen der gepaarte t-Test basiert."}
+```{r fig-q2-qq, fig.height=3.0, fig.cap="Q-Q-Diagramm der gepaarten BMI-Differenzen (t6 minus t1), auf denen der gepaarte t-Test basiert."}
 plot_q2_qq()
 ```
 
-Die mittlere Änderung (t6 minus t1) beträgt `r format_zahl(q2_test$estimate, 2)` kg/m² (95%-Konfidenzintervall: [`r format_zahl(q2_test$conf.int[1], 2)`; `r format_zahl(q2_test$conf.int[2], 2)`]). Der gepaarte t-Test ergibt $t(`r format_zahl(q2_test$parameter, 0)`) = `r format_zahl(q2_test$statistic, 3)`$ und $p `r format_p(q2_test$p.value)`$. Die standardisierte mittlere Änderung beträgt $d_z = `r format_zahl(q2_effekt_dz, 2)`$. Als Sensitivitätsanalyse liefert der Wilcoxon-Vorzeichen-Rang-Test $p `r format_p(q2_wilcox$p.value)`$. Der t-Test setzt voraus, dass die Differenzwerte für diese Stichprobe hinreichend gut durch eine Normalverteilung beschrieben werden; die Einzelverläufe und die Verteilung der Differenzen helfen, das Ergebnis einzuordnen.
+\FloatBarrier
 
-**Zusätzliche Diagnose:** Der Shapiro-Wilk-Test der BMI-Differenzen ergibt $p `r format_p(q2_shapiro$p.value)`$. Diesen Wert zusammen mit dem Q-Q-Diagramm beurteilen; er soll nicht automatisch über die Testwahl entscheiden. Der Wilcoxon-Test ist die Sensitivitätsanalyse.
+Über die `r nrow(q2_paare)` vollständigen Paare hinweg sinkt der BMI bei `r q2_n_gesunken` Personen, steigt bei `r q2_n_gestiegen` Personen und bleibt bei `r q2_n_unveraendert` Person unverändert (Spanne: $`r format_zahl_m(min(q2_paare$BMI_Aenderung), 2)`$ bis $+`r format_zahl_m(max(q2_paare$BMI_Aenderung), 2)`\text{ kg/m}^2$). Die mittlere Änderung ($t_6$ minus $t_1$) beträgt `r format_zahl(q2_test$estimate, 2)` kg/m² (95\%-Konfidenzintervall: $[`r format_zahl_m(q2_test$conf.int[1], 2)`; `r format_zahl_m(q2_test$conf.int[2], 2)`]$). Der gepaarte $t$-Test ergibt $t(`r format_zahl_m(q2_test$parameter, 0)`) = `r format_zahl_m(q2_test$statistic, 3)`$ und $p `r format_p_m(q2_test$p.value)`$. Die standardisierte mittlere Änderung beträgt $d_z = `r format_zahl_m(q2_effekt_dz, 2)`$. Als Sensitivitätsanalyse liefert der Wilcoxon-Vorzeichenrangtest $p `r format_p_m(q2_wilcox$p.value)`$.
 
-**Antwort auf Frage 2:** Die mittlere BMI-Änderung beträgt `r format_zahl(q2_test$estimate, 2)` kg/m²; nach Holm-Korrektur ist sie `r if (q2_p_holm < 0.05) "statistisch signifikant" else "nicht statistisch signifikant"` ($p_{Holm} `r format_p(q2_p_holm)`$).
+**Zusätzliche Diagnose:** Der Shapiro-Wilk-Test der BMI-Differenzen ergibt $p `r format_p_m(q2_shapiro$p.value)`$ und zeigt zusammen mit dem Q-Q-Diagramm (Abbildung 6) keine starke Abweichung von der Normalverteilungsannahme; er dient ausschließlich der Diagnose und nicht einer automatischen Testumstellung.
 
-# Fragestellung 3: Levodopa-Dosis und PDQ-39 (t1)
+**Antwort auf Frage 2:** Die mittlere BMI-Änderung beträgt `r format_zahl(q2_test$estimate, 2)` kg/m²; nach Holm-Korrektur konnte `r if (q2_p_holm < 0.05) "eine statistisch signifikante Veränderung nachgewiesen werden" else "keine statistisch signifikante Veränderung nachgewiesen werden"` ($p_{\text{Holm}} `r format_p_m(q2_p_holm)`$).
 
-Für beide Variablen werden dieselben vollständigen Ausgangsmessungen genutzt (`n = `r nrow(q3_data)``). Die Pearson-Korrelation beschreibt einen linearen Zusammenhang; die Spearman-Rangkorrelation ergänzt sie um eine Auswertung monotoner Zusammenhänge, die weniger empfindlich auf einzelne extreme Werte reagiert. Die lineare Regression beschreibt die mittlere Veränderung der PDQ-39-Rohsumme pro zusätzlichem mg/Tag Levodopa-Äquivalenzdosis.
+\FloatBarrier
 
-```{r fig-q3-scatter, fig.cap="Levodopa-Äquivalenzdosis und PDQ-39-Rohsumme. Das blaue Band zeigt das 95%-Konfidenzintervall der linearen mittleren Vorhersage; die gestrichelte LOESS-Kurve dient als flexible Trendhilfe."}
+# Fragestellung 3: Levodopa-Dosis und PDQ-39 ($t_1$)
+
+Für beide Variablen werden dieselben vollständigen Ausgangsmessungen genutzt ($n = `r nrow(q3_data)`$). Die Pearson-Korrelation prüft $H_0: \rho = 0$ gegen $H_1: \rho \neq 0$ (äquivalent zur Steigungsprüfung $H_0: \beta_1 = 0$ im linearen Regressionsmodell); die Spearman-Rangkorrelation ergänzt sie um eine robustere Bewertung monotoner Zusammenhänge. Die einfache lineare Regression schätzt die mittlere Veränderung der PDQ-39-Rohsumme pro zusätzlichem mg/Tag Levodopa-Äquivalenzdosis.
+
+```{r tab-q3}
+knitr::kable(
+  q3_summary_tab,
+  format = "latex",
+  col.names = c("Verfahren / Parameter", "Schätzwert", "95%-KI", "p-Wert"),
+  caption = "Ergebnisse der Korrelations- und einfachen linearen Regressionsanalyse (Levodopa-Äquivalenzdosis vs. PDQ-39-Rohsumme zu t1, n = 57).",
+  booktabs = TRUE
+)
+```
+
+```{r fig-q3-scatter, fig.cap="Levodopa-Äquivalenzdosis und PDQ-39-Rohsumme zu t1. Das blaue Band zeigt das 95%-Konfidenzintervall der linearen mittleren Vorhersage; die gestrichelte LOESS-Kurve dient als flexible Trendhilfe."}
 plot_q3_zusammenhang()
 ```
 
-```{r fig-q3-residuals, fig.cap="Residuen gegenüber den vom linearen Modell geschätzten Werten. Ein systematisches Muster kann auf eine unpassende lineare Modellform oder ungleiche Streuung hinweisen."}
+```{r fig-q3-residuals, fig.height=3.0, fig.cap="Residuen gegenüber den vom linearen Modell geschätzten Werten zur Prüfung von Linearität und Streuung."}
 plot_q3_residuen()
 ```
 
-```{r fig-q3-qq, fig.cap="Q-Q-Diagramm zur grafischen Beurteilung der Regressionsresiduen."}
+```{r fig-q3-qq, fig.height=3.0, fig.cap="Q-Q-Diagramm zur grafischen Beurteilung der Regressionsresiduen."}
 plot_q3_qq()
 ```
 
-```{r fig-q3-influence, fig.cap="Cook-Distanzen für die Regression. Die Linie ist eine Faustregel und allein kein Grund, eine Beobachtung auszuschließen."}
+```{r fig-q3-influence, fig.height=3.1, fig.cap="Cook-Distanzen für das lineare Regressionsmodell. Die gestrichelte Linie zeigt die Faustregel 4/(n-p) und ist allein kein Ausschlusskriterium."}
 plot_q3_einfluss()
 ```
 
-- **Pearson-Korrelation:** $r = `r format_zahl(unname(q3_pearson$estimate), 3)`$, 95%-Konfidenzintervall [`r format_zahl(q3_pearson$conf.int[1], 3)`; `r format_zahl(q3_pearson$conf.int[2], 3)`], $p `r format_p(q3_pearson$p.value)`$.
-- **Spearman-Rangkorrelation:** $\rho = `r format_zahl(unname(q3_spearman$estimate), 3)`$, $p `r format_p(q3_spearman$p.value)`$.
-- **Lineare Regression:** geschätzter Achsenabschnitt `r format_zahl(coef(q3_modell)[1], 2)`; Steigung `r format_zahl(coef(q3_modell)[2], 4)` PDQ-39-Punkte je mg/Tag (95%-Konfidenzintervall der Steigung: [`r format_zahl(q3_konfidenz[2, 1], 4)`; `r format_zahl(q3_konfidenz[2, 2], 4)`], $p `r format_p(q3_modell_summary$coefficients[2, 4])`$).
-- **Erklärte Varianz:** $R^2 = `r format_zahl(q3_modell_summary$r.squared, 3)`$ (`r format_zahl(100 * q3_modell_summary$r.squared, 1)`%).
+\FloatBarrier
 
-Die lineare Beziehung ist `r if (q3_pearson$p.value < 0.05) "statistisch signifikant" else "mit diesen Daten nicht statistisch signifikant"`. Eine Korrelation oder Regression belegt keine Ursache-Wirkungs-Beziehung. Laut Codebuch ist die Berechnungsformel der Levodopa-Äquivalenzdosis in der Quelldokumentation noch zu bestätigen; außerdem ist die PDQ-39-Rohsumme nicht mit einem aus normierten Bereichen berechneten Index gleichzusetzen.
+Die lineare Beziehung ist `r if (q3_pearson$p.value < 0.05) "statistisch signifikant" else "mit diesen Daten nicht statistisch signifikant"` ($r = `r format_zahl_m(unname(q3_pearson$estimate), 3)`$, $p `r format_p_m(q3_pearson$p.value)`$; Spearman $\rho = `r format_zahl_m(unname(q3_spearman$estimate), 3)`$, $p `r format_p_m(q3_spearman$p.value)`$). Die Regressionsgleichung lautet $\widehat{\text{PDQ-39}} = `r format_zahl_m(coef(q3_modell)[1], 2)` + `r format_zahl_m(coef(q3_modell)[2], 4)` \cdot \text{Levodopa-Dosis}$ bei einer erklärten Varianz von lediglich $R^2 = `r format_zahl_m(q3_modell_summary$r.squared, 3)`$ (`r format_zahl(100 * q3_modell_summary$r.squared, 1)`\%). Die LOESS-Kurve (Abbildung 7) deutet im oberen Dosisbereich explorativ auf einen möglichen nichtlinearen Verlauf hin; aufgrund der geringen Zahl von Beobachtungen in diesem Bereich lässt sich daraus jedoch kein belastbarer nichtlinearer Zusammenhang ableiten. Eine Korrelation oder Regression belegt grundsätzlich keine Ursache-Wirkungs-Beziehung. Laut Codebuch ist die Berechnungsformel der Levodopa-Äquivalenzdosis in der Quelldokumentation noch zu bestätigen; außerdem ist die PDQ-39-Rohsumme nicht mit einem aus normierten Bereichen berechneten Summary Index gleichzusetzen.
 
-**Antwort auf Frage 3:** Nach Holm-Korrektur über die drei Hauptfragen ist der lineare Zusammenhang `r if (q3_p_holm < 0.05) "statistisch signifikant" else "nicht statistisch signifikant"` ($p_{Holm} `r format_p(q3_p_holm)`$). `r length(q3_influential_ids)` Beobachtungen liegen über der Cook-Distanz-Faustregel; die markierten Fälle werden geprüft und nicht automatisch entfernt.
+**Einflussdiagnostik und Antwort auf Frage 3:** Nach Holm-Korrektur über die drei Hauptfragen konnte `r if (q3_p_holm < 0.05) "ein statistisch signifikanter linearer Zusammenhang nachgewiesen werden" else "kein statistisch signifikanter linearer Zusammenhang nachgewiesen werden"` ($p_{\text{Holm}} `r format_p_m(q3_p_holm)`$). `r length(q3_influential_ids)` Beobachtungen (`r paste(q3_influential_ids, collapse = ", ")`) liegen über der Cook-Distanz-Faustregel (`r format_zahl(q3_cook_cutoff, 3)`) und werden nicht automatisch entfernt. Eine rein diagnostische Sensitivitätsprüfung ohne diese fünf Fälle ($n = `r nrow(q3_sens_data)`$) bestätigt die Robustheit der Schlussfolgerung ($r = `r format_zahl_m(unname(q3_sens_pearson$estimate), 3)`$, $p `r format_p_m(q3_sens_pearson$p.value)`$).
+
+\FloatBarrier
 
 # Datenqualität und fehlende Werte
 
 ```{r tab-na}
 knitr::kable(
   na_tabelle,
-  col.names = c("Variable", "Fehlend bei t1", "Fehlend gesamt"),
-  caption = paste0("Fehlende Angaben in den Analysevariablen (gesamt n = ", n_messungen, ")"),
+  format = "latex",
+  col.names = c("Analysevariable", "Fehlend bei t1 (n = 57)", "Fehlend gesamt (n = 284)"),
+  caption = "Fehlende Angaben (NA) in den vier Kernvariablen dieser Auswertung. *Berechnungsformel laut Codebuch noch zu bestätigen.",
   booktabs = TRUE
 )
 ```
 
-Die Fallzahlen unterscheiden sich, weil jede Auswertung vollständige Werte für ihre Variablen benötigt. Der BMI-Test nutzt nur vollständige t1-t6-Paare; ein Test mit unabhängigen Stichproben wäre für diese Fragestellung ungeeignet. In allen drei Fragen sollten p-Werte zusammen mit Effektgrößen, Unsicherheit, Datenvollständigkeit und Grafiken gelesen werden.
+\FloatBarrier
 
+In allen vier hier untersuchten Kernvariablen treten weder zur Ausgangsuntersuchung ($t_1$) noch im bereinigten Gesamtdatensatz ($n = `r n_messungen`$) fehlende Werte auf (`0 NA`). Im breiteren Gesamtdatensatz (`r n_vars_gesamt` Variablen) enthalten jedoch `r n_vars_mit_na` Variablen mindestens eine fehlende Angabe -- vorwiegend strukturbedingt (z. B. NMR-Metaboliten planmäßig nur an $t_1$ und $t_6$ erhoben mit `r n_na_nmr` fehlenden Messungen sowie Filterfragen zu Rauchen, Alkohol und körperlicher Aktivität). Sämtliche `NA`-Einträge wurden strikt als fehlend belassen und niemals durch Nullwerte ersetzt.
+
+# Grenzen der Auswertung
+
+* **Keine Kausalitätsableitung:** Die drei Auswertungen beschreiben beobachtete Gruppenunterschiede, Verläufe und Zusammenhänge; ohne dokumentierte Randomisierung, Verblindung und Kontrolle möglicher Störgrößen (*Confounder*) lassen sich daraus keine kausalen Wirksamkeitsaussagen ableiten.
+* **Stichprobengröße und statistische Power:** Mit $n = `r n_personen`$ unabhängigen Personen ist die statistische Power für kleine Effekte begrenzt; nicht signifikante Testergebnisse beweisen nicht die Gleichheit der Populationen.
+* **Zeitabstände und Zwischenbesuche:** Laut `Codebuch.csv` gibt `besuchsnummer` (`1`, `2`, `4`, `5`, `6`; Besuch `3` existiert nicht) eine geordnete Besuchsfolge an, keine gesicherten Monatsabstände (die in `GFREEPARK_Datenpaket.xlsx` genannte Zuordnung zu $0$; $1{,}5$; $6$; $9$; $12$ Monaten ist ausdrücklich als noch nicht abschließend geklärt markiert). Für Frage 2 wurden die Zwischenbesuche nicht modelliert; dies vermeidet Abhängigkeitsfehler, nutzt jedoch nur $t_1$ und $t_6$.
+* **Offene Definitionen im Datenpaket:** `pdq39_rohsumme` (0--156 Punkte) ist die ungewichtete Summe der acht Rohbereiche und nicht der standardisierte PDQ-39 Summary Index (0--100). Die Berechnungsformel der Levodopa-Äquivalenzdosis steht laut Codebuch unter Vorbehalt, und `geschlecht_code` wurde wegen widersprüchlicher Quelldokumentation bewusst nicht ausgewertet.
+
+\newpage
 # Fazit
 
 ```{r tab-answers}
 knitr::kable(
   antwort_tabelle,
-  col.names = c("Frage", "Hauptkennwert", "p roh", "p Holm-korrigiert", "Antwort"),
-  caption = "Direkte Antworten auf die drei Forschungsfragen",
+  format = "latex",
+  col.names = c("Fragestellung", "Hauptkennwert", "p (roh)", "p (Holm)", "Entscheidung"),
+  caption = "Zusammenfassende Antworten auf die drei untersuchten Forschungsfragen (Holm-korrigiert).",
   booktabs = TRUE
 )
 ```
 
-- Zur Frage nach der Lebensqualität beträgt der Unterschied **Kontrollgruppe minus glutenfreie Gruppe** `r format_zahl(unname(q1_test$estimate[1] - q1_test$estimate[2]), 2)` PDQ-39-Punkte ($p `r format_p(q1_test$p.value)`$, $g = `r format_zahl(q1_hedges_g, 2)`$).
-- Die mittlere BMI-Änderung von t1 zu t6 beträgt `r format_zahl(q2_test$estimate, 2)` kg/m² ($p `r format_p(q2_test$p.value)`$, $d_z = `r format_zahl(q2_effekt_dz, 2)`$).
-- Für Levodopa-Dosis und PDQ-39-Rohsumme beträgt die Pearson-Korrelation $r = `r format_zahl(unname(q3_pearson$estimate), 3)`$ ($p `r format_p(q3_pearson$p.value)`$, $R^2 = `r format_zahl(q3_modell_summary$r.squared, 3)`$).
+\FloatBarrier
 
-Die Ergebnisse gelten für die untersuchten Messungen und die jeweils vollständigen Fälle. Sie beschreiben beobachtete Unterschiede und Zusammenhänge; ohne weitergehendes Studiendesign lassen sich daraus keine kausalen Aussagen ableiten.
+* **Frage 1 (Lebensqualität zu $t_1$):** Der geschätzte Unterschied **Kontrollgruppe minus glutenfreie Gruppe** beträgt `r format_zahl(unname(q1_test$estimate[1] - q1_test$estimate[2]), 2)` PDQ-39-Punkte (Welch $p `r format_p_m(q1_test$p.value)`$, $p_{\text{Holm}} `r format_p_m(q1_p_holm)`$, $g = `r format_zahl_m(q1_hedges_g, 2)`$).
+* **Frage 2 (BMI-Veränderung $t_1$ zu $t_6$):** Die mittlere gepaarte BMI-Änderung beträgt `r format_zahl(q2_test$estimate, 2)` kg/m² ($p `r format_p_m(q2_test$p.value)`$, $p_{\text{Holm}} `r format_p_m(q2_p_holm)`$, $d_z = `r format_zahl_m(q2_effekt_dz, 2)`$).
+* **Frage 3 (Levodopa-Dosis und PDQ-39 zu $t_1$):** Zwischen Levodopa-Äquivalenzdosis und PDQ-39-Rohsumme beträgt die Pearson-Korrelation $r = `r format_zahl_m(unname(q3_pearson$estimate), 3)`$ ($p `r format_p_m(q3_pearson$p.value)`$, $p_{\text{Holm}} `r format_p_m(q3_p_holm)`$, $R^2 = `r format_zahl_m(q3_modell_summary$r.squared, 3)`$).
+
+In allen drei untersuchten Hauptfragestellungen konnte auf dem Niveau $\alpha = 0{,}05$ kein statistisch signifikanter Unterschied bzw. linearer Zusammenhang nachgewiesen werden.
+
+# Quellenverzeichnis
+
+* **GFREEPARK-Datenpaket für die Projektarbeit:** `Laengsschnittdaten.csv`, `Zusatzdaten.csv`, `Codebuch.csv`, `LIESMICH.txt` und `GFREEPARK_Datenpaket.xlsx`. Bereitgestellt im Modul EBT305 Statistik, Türkisch-Deutsche Universität (2026).
+* **Oxford University Innovation:** *Parkinson's Disease Questionnaire (PDQ-39 and PDQ-8)* -- Standardreihenfolge der acht Lebensqualitätsbereiche (zitiert gemäß `LIESMICH.txt`). Online: [Oxford University Innovation -- PDQ-39](https://innovation.ox.ac.uk/licence-details/parkinsons-disease-questionnaire-pdq-39-and-pdq-8)
+* **R Core Team (2024):** *R: A Language and Environment for Statistical Computing* (Version 4.4.1). R Foundation for Statistical Computing, Wien. Online: [The R Project for Statistical Computing](https://www.R-project.org/)
+
+\newpage
+\section*{Anhang: Reproduzierbarkeit und zentraler Analyse-Code}
+\addcontentsline{toc}{section}{Anhang: Reproduzierbarkeit und zentraler Analyse-Code}
+
+Alle numerischen Ergebnisse, Tabellen und zehn Abbildungen dieses Berichts werden beim Rendern dieser R-Markdown-Datei dynamisch aus den Original-CSV-Dateien über das mitgelieferte Skript `analysis_core.R` erzeugt. Das Begleitskript `istatistik.R` greift auf dieselbe Datei zu, gibt alle Kennwerte in der R-Konsole aus und exportiert zusätzlich die zehn Grafiken in `GFREEPARK_zusatzgrafiken.pdf`. Die Abschnitte A.1 bis A.4 dokumentieren die zentralen statistischen Berechnungsschritte; für die vollständige Reproduktion einschließlich aller Hilfsfunktionen, Effektgrößen und der zehn Basis-R-Grafiken werden die Begleitdateien `analysis_core.R` und `istatistik.R` gemeinsam mit diesem Bericht bereitgestellt (Abschnitt A.5).
+
+### A.1 Datenaufbereitung, Auswahlregel und Schlüsselverknüpfung {-}
+
+```{r code-prep, echo=TRUE, eval=FALSE}
+laengs <- read.csv("Laengsschnittdaten.csv", fileEncoding = "UTF-8",
+                   na.strings = c("", "NA"), stringsAsFactors = FALSE)
+zusatz <- read.csv("Zusatzdaten.csv", fileEncoding = "UTF-8",
+                   na.strings = c("", "NA"), stringsAsFactors = FALSE)
+# Auswahlregel vor dem Join anwenden (entfernt Duplikat bei TDU_036)
+laengs_geeignet <- subset(laengs, fuer_laengsschnitt_geeignet == 1)
+schluessel <- c("teilnehmerkennung", "messzeitpunkt")
+doppelte <- setdiff(intersect(names(laengs_geeignet), names(zusatz)),
+                    schluessel)
+zusatz_clean <- zusatz[, setdiff(names(zusatz), doppelte), drop = FALSE]
+veri <- merge(laengs_geeignet, zusatz_clean, by = schluessel,
+              all.x = TRUE, sort = FALSE)
+veri_t1 <- subset(veri, messzeitpunkt == "Ausgangsuntersuchung_1")
+veri_t6 <- subset(veri, messzeitpunkt == "Folgeuntersuchung_6")
+```
+
+### A.2 Frage 1: PDQ-39 nach Ernährungsgruppe ($t_1$) {-}
+
+```{r code-q1, echo=TRUE, eval=FALSE}
+q1_vars <- c("ernaehrungsgruppe", "pdq39_rohsumme")
+q1_data <- veri_t1[complete.cases(veri_t1[q1_vars]), ]
+q1_data$gruppe <- factor(q1_data$ernaehrungsgruppe, levels = c(0, 1),
+                         labels = c("Kontrollgruppe",
+                                    "Glutenfreie Ernährung"))
+q1_test   <- t.test(pdq39_rohsumme ~ gruppe, data = q1_data)
+q1_wilcox <- wilcox.test(pdq39_rohsumme ~ gruppe, data = q1_data,
+                         exact = FALSE)
+q1_k  <- subset(q1_data, gruppe == "Kontrollgruppe")$pdq39_rohsumme
+q1_gf <- subset(q1_data, gruppe == "Glutenfreie Ernährung")$pdq39_rohsumme
+q1_sw_ctrl <- shapiro.test(q1_k); q1_sw_gf <- shapiro.test(q1_gf)
+```
+
+### A.3 Frage 2: Gepaarte BMI-Veränderung ($t_1$ vs. $t_6$) {-}
+
+```{r code-q2, echo=TRUE, eval=FALSE}
+q2_t1 <- veri_t1[, c("teilnehmerkennung", "koerpermasseindex_bmi")]
+q2_t6 <- veri_t6[, c("teilnehmerkennung", "koerpermasseindex_bmi")]
+names(q2_t1)[2] <- "BMI_t1"; names(q2_t6)[2] <- "BMI_t6"
+q2_paare <- merge(q2_t1, q2_t6, by = "teilnehmerkennung", sort = FALSE)
+q2_paare <- q2_paare[complete.cases(q2_paare[, 2:3]), ]
+q2_paare$BMI_Aenderung <- q2_paare$BMI_t6 - q2_paare$BMI_t1
+q2_test    <- t.test(q2_paare$BMI_t6, q2_paare$BMI_t1, paired = TRUE)
+q2_wilcox  <- wilcox.test(q2_paare$BMI_t6, q2_paare$BMI_t1,
+                          paired = TRUE, exact = FALSE)
+q2_shapiro <- shapiro.test(q2_paare$BMI_Aenderung)
+q2_dz      <- mean(q2_paare$BMI_Aenderung) / sd(q2_paare$BMI_Aenderung)
+```
+
+### A.4 Frage 3: Levodopa-Dosis und PDQ-39 ($t_1$) sowie Einflussdiagnostik {-}
+
+```{r code-q3, echo=TRUE, eval=FALSE}
+q3_vars <- c("levodopa_aequivalenzdosis", "pdq39_rohsumme")
+q3_data <- veri_t1[complete.cases(veri_t1[q3_vars]),
+                   c("teilnehmerkennung", q3_vars)]
+q3_pearson  <- cor.test(q3_data$levodopa_aequivalenzdosis,
+                        q3_data$pdq39_rohsumme, method = "pearson")
+q3_spearman <- cor.test(q3_data$levodopa_aequivalenzdosis,
+                        q3_data$pdq39_rohsumme, method = "spearman",
+                        exact = FALSE)
+q3_modell   <- lm(pdq39_rohsumme ~ levodopa_aequivalenzdosis,
+                  data = q3_data)
+q3_cooks    <- cooks.distance(q3_modell)
+q3_cutoff   <- 4 / (nobs(q3_modell) - length(coef(q3_modell)))
+# Diagnostische Sensitivitätsprüfung ohne Fälle oberhalb der Faustregel
+q3_sens     <- q3_data[q3_cooks <= q3_cutoff, ]
+q3_sens_cor <- cor.test(q3_sens$levodopa_aequivalenzdosis,
+                        q3_sens$pdq39_rohsumme, method = "pearson")
+```
+
+### A.5 Holm-Korrektur und reproduzierbare Grafikerzeugung {-}
+
+```{r code-holm, echo=TRUE, eval=FALSE}
+p_haupttests <- c(q1_test$p.value, q2_test$p.value, q3_pearson$p.value)
+p_holm <- p.adjust(p_haupttests, method = "holm")
+# Vollständige Reproduktion aller Ergebnisse und aller zehn Grafiken:
+source("analysis_core.R", encoding = "UTF-8")
+pdf("GFREEPARK_zusatzgrafiken.pdf", width = 8.5, height = 6.2)
+plot_q1_verteilung(); plot_q1_mittelwerte(); plot_q1_qq()
+plot_q2_verlaeufe();  plot_q2_aenderung();   plot_q2_qq()
+plot_q3_zusammenhang(); plot_q3_residuen(); plot_q3_qq()
+plot_q3_einfluss(); dev.off()
+```
